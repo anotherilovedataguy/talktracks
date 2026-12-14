@@ -11,6 +11,33 @@ import json
 from .insights import claim_text
 
 
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+class Budget:
+    """Per-run cost cap for model calls: a maximum number of drafted items and of (estimated) tokens."""
+
+    def __init__(self, max_items, max_tokens):
+        self.max_items, self.max_tokens = max_items, max_tokens
+        self.items = 0
+        self.tokens = 0
+
+    def start_item(self):
+        if self.items >= self.max_items:
+            raise BudgetExceeded(f"item cap reached ({self.max_items} per run)")
+        self.items += 1
+
+    def charge(self, tokens):
+        if self.tokens + tokens > self.max_tokens:
+            raise BudgetExceeded(f"token cap reached ({self.max_tokens} per run)")
+        self.tokens += tokens
+
+    def record(self, actual, estimated):
+        """Replace an estimate with the real usage once the model answers."""
+        self.tokens += actual - estimated
+
+
 def _kinds(insights):
     out = []
     for i in insights:
@@ -22,6 +49,7 @@ def _kinds(insights):
 class TemplateWriter:
     name = "template"
     model = "none"
+    budget = None  # template drafting costs nothing, so it is never capped
 
     def write(self, insights, playbooks):
         kinds = _kinds(insights)
@@ -75,6 +103,8 @@ class GeminiWriter:
         self.model = settings.gemini_model
         self._settings = settings
         self._client = None
+        self.budget = None
+        self.max_output_tokens = settings.max_output_tokens_per_item
 
     def _get_client(self):
         if self._client is None:
@@ -84,20 +114,32 @@ class GeminiWriter:
             self._client = genai.Client(vertexai=True, project=s.gcp_project, location=s.gcp_location)
         return self._client
 
-    def write(self, insights, playbooks):
+    def _generate(self, prompt):
+        """The only place that touches the SDK, so everything else is testable without it."""
         from google.genai import types
 
+        return self._get_client().models.generate_content(
+            model=self.model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.1, response_mime_type="application/json", response_schema=RESPONSE_SCHEMA,
+                max_output_tokens=self.max_output_tokens),
+        )
+
+    def write(self, insights, playbooks):
         kinds = _kinds(insights)
         prompt = PROMPT.format(
             records=json.dumps([i.to_dict() for i in insights], indent=1),
             playbook=json.dumps({k: playbooks["entries"][k] for k in kinds}, indent=1),
         )
-        resp = self._get_client().models.generate_content(
-            model=self.model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.1, response_mime_type="application/json", response_schema=RESPONSE_SCHEMA),
-        )
+        est_in = len(prompt) // 4 + 1
+        if self.budget is not None:
+            self.budget.charge(est_in + self.max_output_tokens)  # worst case, checked before the call is made
+        resp = self._generate(prompt)
+        usage = getattr(resp, "usage_metadata", None)
+        if self.budget is not None and usage is not None:
+            actual = (getattr(usage, "prompt_token_count", 0) or 0) + (getattr(usage, "candidates_token_count", 0) or 0)
+            self.budget.record(actual, est_in + self.max_output_tokens)
         data = json.loads(resp.text)
         data["kinds"] = kinds
         return data

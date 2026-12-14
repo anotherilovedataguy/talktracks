@@ -48,8 +48,8 @@ class Insight:
         return asdict(self)
 
 
-def build_insights(df, notes, current, window, suppress):
-    t = THRESHOLDS
+def build_insights(df, notes, current, window, suppress, thresholds=None):
+    t = {**THRESHOLDS, **(thresholds or {})}
     out = []
     for cid, g in df.groupby("customer_id"):
         g = g.sort_values("week")

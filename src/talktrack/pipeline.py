@@ -8,7 +8,8 @@ from . import playbooks as pb
 from .config import Settings
 from .gates import run_gates
 from .insights import build_insights
-from .llm import get_writer
+from .llm import Budget, BudgetExceeded, get_writer
+from .tenant_config import effective_playbooks
 from .verify import tamper as tamper_draft
 from .verify import verify
 
@@ -60,16 +61,20 @@ def _graph(df, current, insights, tsm_items, store_items):
     return {"nodes": list(nodes.values()), "links": links}
 
 
-def run(settings: Settings, scenario="normal", writer_name=None, do_tamper=False):
+def run(settings: Settings, scenario="normal", writer_name=None, do_tamper=False, thresholds=None,
+        playbook_overrides=None, config_version=0, max_items=None, max_tokens=None):
     if settings.kill_switch:
         return {"status": "disabled", "message": "Kill switch is on (KILL_SWITCH=1). Nothing was generated."}
 
-    playbooks = pb.load()
+    playbooks = effective_playbooks(playbook_overrides, config_version) if playbook_overrides else pb.load()
+    budget = Budget(max_items if max_items is not None else settings.default_max_items_per_run,
+                    max_tokens if max_tokens is not None else settings.default_max_tokens_per_run)
     df, notes = data_mod.load(settings, scenario)
     expected = settings.expected_week or (data_mod.WEEKS[-1] if settings.data_source == "synthetic" else df.week.max())
     gates = run_gates(df, expected)
     snapshot = hashlib.sha1(df.to_csv(index=False).encode()).hexdigest()[:10]
     writer = get_writer(settings, writer_name)
+    writer.budget = budget
     meta = {
         "run_id": uuid.uuid4().hex[:8],
         "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -89,11 +94,11 @@ def run(settings: Settings, scenario="normal", writer_name=None, do_tamper=False
                 "graph": {"nodes": [], "links": []}, "stats": {"verified": 0, "fallback": 0, "insights": 0},
                 "markdown": "# Refresh blocked\n\n" + "\n".join(f"- {b}" for b in gates.blocks) + "\n"}
 
-    insights = build_insights(df, notes, expected, settings.window, gates.suppress)
+    insights = build_insights(df, notes, expected, settings.window, gates.suppress, thresholds)
     by_id = {i.id: i for i in insights}
     prio = playbooks["priority"]
 
-    tsm_items, store_items, tampered = [], [], False
+    tsm_items, store_items, tampered, capped = [], [], False, 0
     for tsm in sorted({i.tsm for i in insights if i.tsm}):
         by_cust = {}
         for i in insights:
@@ -104,9 +109,11 @@ def run(settings: Settings, scenario="normal", writer_name=None, do_tamper=False
             recs = sorted(recs, key=lambda i: -prio[i.kind])[:3]
             err = None
             try:
+                budget.start_item()
                 d = writer.write(recs, playbooks)
-            except Exception as ex:  # model or network failure: fall back, never block the run
+            except Exception as ex:  # model, network or cost-cap failure: fall back, never block the run
                 d, err = {"claims": [], "questions": [], "offers": [], "avoid": [], "kinds": []}, str(ex)[:120]
+                capped += isinstance(ex, BudgetExceeded)
             if do_tamper and not tampered and recs[0].kind == "unavail" and d["claims"]:
                 tamper_draft(d)
                 tampered = True
@@ -118,9 +125,11 @@ def run(settings: Settings, scenario="normal", writer_name=None, do_tamper=False
     for r in [i for i in insights if i.kind == "store_unavail"]:
         err = None
         try:
+            budget.start_item()
             d = writer.write([r], playbooks)
         except Exception as ex:
             d, err = {"claims": [], "questions": [], "offers": [], "avoid": [], "kinds": []}, str(ex)[:120]
+            capped += isinstance(ex, BudgetExceeded)
         problems = verify(d, by_id, playbooks) if not err else []
         it = _item(r.store_id, "Store action item", d, [r], problems, err)
         it["store"] = r.store_id
@@ -130,7 +139,8 @@ def run(settings: Settings, scenario="normal", writer_name=None, do_tamper=False
     fallback = len(tsm_items) + len(store_items) - verified
     result = {**base, "status": "ok", "insights": [i.to_dict() for i in insights], "tsm_items": tsm_items,
               "store_items": store_items, "graph": _graph(df, expected, insights, tsm_items, store_items),
-              "stats": {"verified": verified, "fallback": fallback, "insights": len(insights)}}
+              "stats": {"verified": verified, "fallback": fallback, "insights": len(insights)},
+              "cost": {"capped_items": capped, "tokens_estimated": budget.tokens, "items_drafted": budget.items}}
     result["markdown"] = to_markdown(result, settings)
     return result
 
