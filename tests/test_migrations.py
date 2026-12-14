@@ -34,3 +34,11 @@ def test_upgrade_is_repeatable(tmp_path):
     _, cfg = _cfg(tmp_path)
     command.upgrade(cfg, "head")
     command.upgrade(cfg, "head")
+
+
+def test_postgres_urls_use_psycopg3_driver():
+    from talktrack.db import normalize_url
+    assert normalize_url("postgresql://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert normalize_url("postgres://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert normalize_url("postgresql+psycopg://u@/db?host=/cloudsql/x") == "postgresql+psycopg://u@/db?host=/cloudsql/x"
+    assert normalize_url("sqlite:///x.db") == "sqlite:///x.db"
