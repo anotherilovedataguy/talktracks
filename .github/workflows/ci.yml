@@ -1,15 +1,17 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
-      matrix: {python: ["3.10", "3.12"]}
+      matrix: {python: ["3.12", "3.13"]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "${{ matrix.python }}"}
-      - run: pip install -e ".[dev]"
+      - run: pip install -c constraints.txt -e ".[dev,postgres,stripe]"
       - run: ruff check src tests
       - run: pytest -q
   docker:
@@ -18,3 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t talktrack .
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=infra fmt -check -recursive
+      - run: terraform -chdir=infra init -backend=false
+      - run: terraform -chdir=infra validate

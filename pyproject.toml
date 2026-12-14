@@ -6,18 +6,23 @@ build-backend = "setuptools.build_meta"
 name = "talktrack"
 version = "0.1.0"
 description = "Verified weekly TSM talk tracks and monthly store action items from customer data"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = [
   "pandas>=2.0",
   "pyyaml>=6.0",
   "fastapi>=0.110",
   "uvicorn[standard]>=0.29",
+  "sqlalchemy>=2.0",
+  "alembic>=1.13",
+  "pyjwt[crypto]>=2.8",
 ]
 
 [project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1"]
+stripe = ["stripe>=10"]
 gemini = ["google-genai>=1.0"]
 bigquery = ["google-cloud-bigquery>=3.20", "db-dtypes>=1.2"]
-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5", "cryptography>=42"]
 
 [project.scripts]
 talktrack = "talktrack.cli:main"
@@ -26,7 +31,7 @@ talktrack = "talktrack.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-talktrack = ["playbooks.yaml", "static/*"]
+talktrack = ["playbooks.yaml", "static/*", "migrations/*.py", "migrations/*.mako", "migrations/versions/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
