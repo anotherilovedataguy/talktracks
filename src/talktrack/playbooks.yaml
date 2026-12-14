@@ -1,0 +1,41 @@
+# Playbook entries: what a TSM should do for each insight type.
+# Edit this file; bump `version` on every change. Every run is stamped with it.
+version: "2026.12.1"
+priority:
+  unavail: 3
+  sales: 3
+  store_unavail: 3
+  delivery: 2
+  note: 2
+  visit: 1
+entries:
+  unavail:
+    ask:
+      - Which parts did you need that we could not supply?
+      - How are you covering those gaps today?
+    offer: Escalate the missing parts to the store and confirm a restock date.
+    avoid: Do not promise dates the store has not confirmed.
+  delivery:
+    ask:
+      - Which deliveries ran late, and what did that cost you?
+    offer: Review the delivery schedule with the store and agree a cutoff.
+    avoid: Do not blame the driver or the customer.
+  sales:
+    ask:
+      - Has anything changed in your work mix or suppliers recently?
+    offer: Walk through the categories where volume dropped and what we can do.
+    avoid: Do not open with a discount.
+  visit:
+    ask:
+      - What is the best time for a proper catch-up this week?
+    offer: Book a visit and bring the recent account summary.
+    avoid: Do not apologise at length for the gap.
+  note:
+    ask:
+      - Is that still a problem for you?
+    offer: Follow up on the issue raised and report back.
+    avoid: Do not repeat the note back as if it were new information.
+  store_unavail:
+    ask: []
+    offer: Review stock levels on the most-requested parts and confirm restock dates.
+    avoid: Do not treat this as a one-customer problem.

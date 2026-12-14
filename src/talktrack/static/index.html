@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Talktrack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="16" fill="none" stroke="#2B3F66" stroke-width="1.2"/><circle cx="19" cy="19" r="10" fill="none" stroke="#4DF0DC" stroke-width="1.4" stroke-dasharray="12 6"/><circle cx="19" cy="19" r="3.2" fill="#FFB454"/></svg>
+      <div>
+        <h1>TALKTRACK</h1>
+        <p id="subtitle">Verified talk tracks and store actions</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="pill live" id="status-pill">Standing by</span>
+      <a class="btn ghost" id="dl" href="/api/latest/report.md" download="talk_tracks.md" hidden>Download report</a>
+    </div>
+  </header>
+
+  <main class="stage">
+    <aside class="panel controls" aria-label="Run controls">
+      <div class="panel-head"><span class="label">Mission control</span></div>
+      <div class="body">
+        <div class="label dim">Data scenario</div>
+        <div class="seg" id="scenario" role="radiogroup" aria-label="Data scenario">
+          <button type="button" role="radio" aria-checked="true" data-v="normal">Normal week</button>
+          <button type="button" role="radio" aria-checked="false" data-v="stale">Stale data</button>
+          <button type="button" role="radio" aria-checked="false" data-v="broken">Broken feature</button>
+        </div>
+        <label class="check"><input type="checkbox" id="tamper"> Corrupt one draft to test the verifier</label>
+        <label class="field" id="writer-wrap" hidden><span class="label dim">Writer</span>
+          <select id="writer"><option value="template">Template (no model)</option><option value="gemini">Gemini on Vertex</option></select>
+        </label>
+        <button class="btn primary" id="run" type="button">Run pipeline</button>
+        <p class="hint" id="scenario-hint"></p>
+
+        <div class="label dim sp">Quality gates</div>
+        <ul class="gates" id="gates"></ul>
+
+        <div class="label dim sp">Run</div>
+        <dl class="kv" id="meta"></dl>
+      </div>
+    </aside>
+
+    <section class="panel graph" id="graph-panel" aria-label="Context graph">
+      <canvas id="cv" role="img" aria-label="Graph linking TSMs, stores, customers and insight records. The same items are listed in the talk tracks below."></canvas>
+      <div class="hud tl"><span class="hud-title">Context graph</span><br>Nodes <b id="s-nodes">0</b> · Links <b id="s-links">0</b> · Insights <b id="s-ins">0</b></div>
+      <div class="hud tr" id="legend">
+        <span><i class="sw ent"></i>TSM · store · customer</span>
+        <span><i class="sw ins"></i>Insight record</span>
+        <span><i class="sw bad"></i>Failed verification</span>
+      </div>
+      <div class="hud bl" id="hover-line">Drag a node. Select one to inspect it.</div>
+      <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br rb"></i>
+    </section>
+
+    <section class="panel readout" id="readout" aria-live="polite"></section>
+  </main>
+
+  <section class="tracks">
+    <div class="tracks-head"><h2>Talk tracks and store actions</h2><span class="label dim" id="counts"></span></div>
+    <div id="items" class="items"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
