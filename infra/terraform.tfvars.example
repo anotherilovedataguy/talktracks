@@ -1,0 +1,5 @@
+project_id = "your-gcp-project"
+image      = "us-central1-docker.pkg.dev/your-gcp-project/talktrack/talktrack:TAG"
+# Step 1 leaves deploy_workloads=false. Flip it to true after the secrets have values.
+deploy_workloads = false
+public_access    = false
