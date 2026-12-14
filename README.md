@@ -33,6 +33,22 @@ With the default `DATA_SOURCE=synthetic` the app runs on built-in demo data with
 | `pipeline.py` | Runs everything, stamps run id, data snapshot id, playbook version and model on every output. |
 | `api.py` | `POST /api/run`, `GET /api/latest`, `GET /api/latest/report.md`, `GET /healthz`, and the dashboard at `/`. |
 
+## Put the demo online in about five minutes
+
+No installs needed. Everything runs in your browser.
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and attach a billing account. Light demo use stays inside the free tier, but a card is required. Add a $5 budget alert under Billing.
+2. Open **Cloud Shell** (the terminal icon at the top right of the console).
+3. Run:
+   ```bash
+   gh auth login --web           # the repo is private; follow the prompts
+   gh repo clone anotherilovedataguy/talktracks && cd talktracks
+   PROJECT=your-project-id ./deploy/deploy-demo.sh
+   ```
+4. The script prints a `https://...run.app` link. Open it on any device.
+
+It uses built-in sample data and no AI model, so it costs almost nothing and exposes no real data. Set `PUBLIC=0` to require Google sign-in. If Google blocks public access (an organisation policy), use `PUBLIC=0`. Delete it with the command the script prints.
+
 ## Use your real data
 
 Two tables with these columns (see `data.py`):
