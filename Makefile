@@ -10,4 +10,4 @@ serve:
 docker:
 	docker build -t talktrack .
 deploy:
-	./deploy/cloudrun.sh
+	@echo 'See docs/GO_LIVE_CHECKLIST.md (Terraform in infra/)'

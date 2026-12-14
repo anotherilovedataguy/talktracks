@@ -57,11 +57,15 @@ The writer only phrases records and playbook entries. The verifier still checks 
 
 ## Deploy
 
-**Docker:** `docker build -t talktrack . && docker run -p 8080:8080 talktrack`
+**Local with a database:** `pip install -e ".[dev]"`, then `talktrack db upgrade`, `talktrack create-tenant --slug acme --name Acme`, `talktrack create-api-key --tenant acme --name me --role admin`, `talktrack serve`. With `DATABASE_URL` unset it uses an in-memory SQLite database and a dev tenant, so the demo still works with no setup.
 
-**Google Cloud:** `PROJECT=my-project ./deploy/cloudrun.sh` builds the image, creates a least-privilege service account, deploys the dashboard to Cloud Run (authenticated access only), and creates a weekly Cloud Run Job plus a Cloud Scheduler trigger (Mondays 06:00 Chicago). Read the script first; it creates real resources.
+**Docker:** `docker build -t talktrack . && docker run -p 8080:8080 talktrack` (non-root, pinned dependencies from `constraints.txt`).
 
-**Kill switch:** `gcloud run services update talktrack --update-env-vars KILL_SWITCH=1` stops all output without a deploy.
+**Google Cloud:** Terraform in `infra/` (Cloud Run service and jobs, Cloud SQL Postgres, Secret Manager containers, Cloud Scheduler, least-privilege service accounts). Follow `docs/GO_LIVE_CHECKLIST.md`. It has not been validated with the Terraform binary in development.
+
+**Kill switch:** global `KILL_SWITCH=1`, or per customer with `POST /api/admin/kill-switch`.
+
+More: [architecture](docs/ARCHITECTURE.md), [runbook](RUNBOOK.md), [security](SECURITY.md).
 
 ## Rollout checklist
 
@@ -72,7 +76,9 @@ The writer only phrases records and playbook entries. The verifier still checks 
 
 ## Known gaps
 
-- Run history is in memory and the report file is overwritten each run. Add a table or bucket if you need an audit trail.
-- The dashboard has no login of its own. Rely on Cloud Run IAM or put it behind IAP.
+- Each deployment reads one data source (`DATA_SOURCE`). Per-customer data connectors are phase 2.
+- Rate limits are per instance, not global. Put Cloud Armor or a shared store in front for a hard limit.
+- The dashboard takes an API key or token you paste in; there is no hosted sign-in page yet.
+- Seat counts are recorded from Stripe but not enforced against how many people use the product.
 - Insights compare to each customer's own recent weeks only. No peer baselines, seasonality or persistence tracking yet.
 - Note tagging is keyword-based. A Gemini tagging step with a JSON schema is the next upgrade.
