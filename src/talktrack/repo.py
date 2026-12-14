@@ -9,6 +9,7 @@ import secrets
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.orm import Session
 
 from . import models as m
@@ -146,7 +147,7 @@ def save_run(s: Session, tenant_id: str, result: dict, created_by: str, config_v
                         customer_id=rec.get("customer_id", ""), store_id=rec.get("store_id", ""),
                         tsm=rec.get("tsm", ""), week=rec["week"], record=rec))
     result["db_id"] = run.id
-    run.result = result  # re-assign so the item ids are stored with the result
+    flag_modified(run, "result")  # in-place edits to a JSON column are not detected on their own
     s.flush()
     return run
 

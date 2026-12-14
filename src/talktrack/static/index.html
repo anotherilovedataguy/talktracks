@@ -20,7 +20,9 @@
     </div>
     <div class="top-actions">
       <span class="pill live" id="status-pill">Standing by</span>
-      <a class="btn ghost" id="dl" href="/api/latest/report.md" download="talk_tracks.md" hidden>Download report</a>
+      <span class="pill" id="who" hidden></span>
+      <button class="btn ghost" id="dl" type="button" hidden>Download report</button>
+      <button class="btn ghost" id="signout" type="button" hidden>Sign out</button>
     </div>
   </header>
 
@@ -28,6 +30,14 @@
     <aside class="panel controls" aria-label="Run controls">
       <div class="panel-head"><span class="label">Mission control</span></div>
       <div class="body">
+        <form class="signin" id="signin" hidden>
+          <div class="label dim">Sign in</div>
+          <label class="field"><span class="hint">Paste your API key or an identity-provider token. It is kept for this browser tab only.</span>
+            <input id="cred" type="password" autocomplete="off" spellcheck="false" placeholder="tt_… or eyJ…"></label>
+          <button class="btn primary" type="submit">Sign in</button>
+          <p class="hint bad" id="signin-err"></p>
+        </form>
+        <div id="console">
         <div class="label dim">Data scenario</div>
         <div class="seg" id="scenario" role="radiogroup" aria-label="Data scenario">
           <button type="button" role="radio" aria-checked="true" data-v="normal">Normal week</button>
@@ -46,6 +56,10 @@
 
         <div class="label dim sp">Run</div>
         <dl class="kv" id="meta"></dl>
+
+        <div class="label dim sp">Run history</div>
+        <ul class="history" id="history"><li class="hint">No runs yet.</li></ul>
+        </div>
       </div>
     </aside>
 

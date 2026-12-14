@@ -13,11 +13,26 @@ var cv=$('#cv'),ctx=cv.getContext('2d'),W=600,H=400,DPR=1,dirty=true,drag=null,c
 var RADII={tsm:.25,store:.25,customer:.58,insight:.88};
 
 /* ---------------- data ---------------- */
-function post(url,body){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+/* credentials live in sessionStorage only (cleared when the tab closes) and are sent as headers, never in URLs */
+var AUTH={cred:'',mode:'off'};
+try{AUTH.cred=sessionStorage.getItem('tt_cred')||''}catch(e){}
+function authHeaders(h){h=h||{};if(AUTH.cred){if(AUTH.cred.indexOf('tt_')===0)h['X-API-Key']=AUTH.cred;else h['Authorization']='Bearer '+AUTH.cred}return h}
+function api(url,opts){
+  opts=opts||{};opts.headers=authHeaders(opts.headers);
+  return fetch(url,opts).then(function(r){
+    if(r.status===401){needSignIn();throw new Error('Sign-in required')}
+    if(!r.ok)return r.json().catch(function(){return {}}).then(function(b){throw new Error(b.detail||('HTTP '+r.status))});
+    return r;
+  });
+}
+function post(url,body){return api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()})}
+function get(url){return api(url).then(function(r){return r.json()})}
+function needSignIn(){$('#signin').hidden=false;$('#console').hidden=true;$('#signout').hidden=true;pill('Sign in required','bad')}
 function run(){
   if(S.busy)return;S.busy=true;$('#run').disabled=true;pill('Running…','');
   post('/api/run',{scenario:S.scenario,tamper:$('#tamper').checked,writer:$('#writer-wrap').hidden?null:$('#writer').value})
     .then(function(res){S.res=res;render();var st=res.stats||{};
+      loadHistory();
       toast(res.status==='blocked'?'Refresh blocked by the quality gates':res.status==='disabled'?'Kill switch is on':st.verified+' verified, '+st.fallback+' fell back')})
     .catch(function(e){toast('Run failed: '+e.message);pill('Error','bad')})
     .then(function(){S.busy=false;$('#run').disabled=false});
@@ -30,7 +45,7 @@ function render(){
   var blocked=r.status!=='ok';
   pill(r.status==='ok'?(r.stats.fallback?'Run complete · '+r.stats.fallback+' fallback':'Run complete · all verified'):r.status==='blocked'?'Blocked':'Disabled',
     r.status==='ok'?(r.stats.fallback?'warn':'ok'):'bad');
-  $('#dl').hidden=blocked;
+  $('#dl').hidden=blocked;$('#dl').dataset.run=r.db_id||'';
   /* gates */
   var g=r.gates||{checks:[]};
   $('#gates').innerHTML=g.checks.map(function(c){return '<li class="'+esc(c.status)+'"><i class="d"></i><span><span class="n">'+esc(c.name)+'</span><span class="t">'+esc(c.detail)+'</span></span></li>'}).join('')||'<li><span class="t">No checks ran.</span></li>';
@@ -53,6 +68,7 @@ function chipFor(id){
   var n=S.byId[id],cls=!n?'':n.kind==='insight'?(n.status==='fallback'?'bad':'ins'):'';
   return '<button type="button" class="chip '+cls+'" data-node="'+esc(id)+'">'+esc(id)+'</button>';
 }
+var FB=[['used','Used it'],['wrong','Wrong'],['already_knew','Already knew']];
 function itemHtml(it){
   var key=it.customer||it.store,ok=it.status==='verified';
   var h='<article class="item'+(ok?'':' fb')+'" data-key="'+esc(key)+'" data-ev="'+esc(it.evidence.join(' '))+'"><div class="head"><div><h3>'+esc(it.title)+'</h3><div class="sub">'+esc(it.subtitle)+'</div></div><span class="pill '+(ok?'ok':'bad')+'">'+(ok?'Verified':'Fallback')+'</span></div>';
@@ -65,6 +81,7 @@ function itemHtml(it){
     h+=it.problems.map(function(p){return '<p class="prob">'+esc(p)+'</p>'}).join('');
     h+='<div class="lab">Verified data points only</div><ul>'+it.data_points.map(function(q){return '<li>'+esc(q)+'</li>'}).join('')+'</ul>';
   }
+  if(it.id)h+='<div class="lab">Was this useful?</div><div class="fb-row" data-item="'+esc(it.id)+'">'+FB.map(function(f){return '<button type="button" class="chip fbtn" data-rating="'+f[0]+'">'+f[1]+'</button>'}).join('')+'</div>';
   return h+'<div class="lab">Evidence</div><div class="chips">'+it.evidence.map(chipFor).join('')+'</div></article>';
 }
 function readout(id){
@@ -283,12 +300,54 @@ $('#run').addEventListener('click',run);
 $('#tamper').addEventListener('change',run);
 var tt;function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show')},2800)}
 
+$('#items').addEventListener('click',function(e){
+  var b=e.target.closest('.fbtn');if(!b)return;
+  var row=b.parentNode,note=b.getAttribute('data-rating')==='wrong'?(window.prompt('What was wrong? (optional)')||''):'';
+  post('/api/items/'+encodeURIComponent(row.getAttribute('data-item'))+'/feedback',{rating:b.getAttribute('data-rating'),note:note}).then(function(){
+    row.querySelectorAll('.fbtn').forEach(function(x){x.classList.toggle('on',x===b)});toast('Thanks, feedback saved')}).catch(function(err){toast('Could not save: '+err.message)});
+});
+function downloadReport(){
+  var id=$('#dl').dataset.run;var url=id?'/api/runs/'+encodeURIComponent(id)+'/report.md':'/api/latest/report.md';
+  api(url).then(function(r){return r.blob()}).then(function(blob){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='talk_tracks.md';document.body.appendChild(a);a.click();a.remove()}).catch(function(err){toast(err.message)});
+}
+$('#dl').addEventListener('click',downloadReport);
+function loadHistory(){
+  get('/api/runs').then(function(rs){
+    $('#history').innerHTML=rs.length?rs.map(function(r){var st=r.stats||{};
+      return '<li><button type="button" data-id="'+esc(r.id)+'"><span>'+esc((r.created_at||'').replace('T',' ').slice(0,16))+'</span><span class="pill '+(r.status==='ok'?(st.fallback?'warn':'ok'):'bad')+'">'+esc(r.status==='ok'?((st.verified||0)+' ok · '+(st.fallback||0)+' fb'):r.status)+'</span></button></li>'}).join(''):'<li class="hint">No runs yet.</li>';
+  }).catch(function(){});
+}
+$('#history').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-id]');if(!b)return;
+  get('/api/runs/'+encodeURIComponent(b.getAttribute('data-id'))).then(function(res){S.res=res;render();toast('Loaded run '+((res.meta||{}).run_id||''))}).catch(function(err){toast(err.message)});
+});
+$('#signin').addEventListener('submit',function(e){
+  e.preventDefault();var v=$('#cred').value.trim();if(!v)return;
+  AUTH.cred=v;try{sessionStorage.setItem('tt_cred',v)}catch(x){}
+  $('#signin-err').textContent='';start();
+});
+$('#signout').addEventListener('click',function(){AUTH.cred='';try{sessionStorage.removeItem('tt_cred')}catch(x){}$('#cred').value='';S.res=null;needSignIn()});
+
+function start(){
+  get('/api/me').then(function(me){
+    $('#signin').hidden=true;$('#console').hidden=false;$('#cred').value='';
+    var who=$('#who');who.hidden=false;who.textContent=me.method==='dev'?'Dev mode · no sign-in':me.tenant.name+' · '+me.role;
+    $('#signout').hidden=me.method==='dev';
+    loadHistory();
+    return api('/api/latest').then(function(r){return r.json()}).then(function(res){S.res=res;render()},function(){
+      if(me.method==='dev')run();else{pill('Ready','');$('#items').innerHTML='<div class="item"><h3>No runs yet</h3><p class="sub">Choose Run pipeline to generate this week\'s talk tracks.</p></div>'}
+    });
+  }).catch(function(err){
+    if(AUTH.cred&&err.message==='Sign-in required')$('#signin-err').textContent='That credential was not accepted.';
+  });
+}
 fetch('/api/config').then(function(r){return r.json()}).then(function(c){
   $('#subtitle').textContent='Verified talk tracks and store actions · '+c.data_source+' data';
+  AUTH.mode=c.auth_mode;
   if(!c.demo_scenarios)document.querySelectorAll('#scenario button:not([data-v=normal])').forEach(function(b){b.hidden=true});
   $('#writer-wrap').hidden=false;$('#writer').value=c.writer;
   if(c.kill_switch)pill('Kill switch on','bad');
-}).catch(function(){}).then(function(){$('#scenario-hint').textContent=HINTS.normal;resize();run()});
+}).catch(function(){}).then(function(){$('#scenario-hint').textContent=HINTS.normal;resize();start()});
 if(window.ResizeObserver)new ResizeObserver(resize).observe($('#graph-panel'));else window.addEventListener('resize',resize);
 requestAnimationFrame(frame);
 })();

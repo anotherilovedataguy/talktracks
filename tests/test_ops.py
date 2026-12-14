@@ -211,3 +211,24 @@ def test_rotating_bad_credentials_still_hits_ip_limit(make_env):
     e = make_env(rate_limit_per_min=2)  # ip bucket = 10
     codes = [e.client.get("/api/me", headers={"X-API-Key": f"tt_deadbeef_{i}"}).status_code for i in range(14)]
     assert 429 in codes
+
+
+def test_stored_run_keeps_item_ids_so_history_can_take_feedback(env):
+    run(env)
+    h = env.h("acme")
+    latest = env.client.get("/api/latest", headers=h).json()
+    hist = env.client.get(f"/api/runs/{env.client.get('/api/runs', headers=h).json()[0]['id']}", headers=h).json()
+    for res in (latest, hist):
+        items = res["tsm_items"] + res["store_items"]
+        assert res["db_id"] and items and all(i.get("id") for i in items)
+        assert env.client.post(f"/api/items/{items[0]['id']}/feedback", json={"rating": "used"}, headers=h).status_code == 200
+
+
+def test_dashboard_assets_have_no_inline_script_or_neon(env):
+    import re
+    html = env.client.get("/").text
+    assert not re.search(r"<script(?![^>]*\bsrc=)", html) and "onclick=" not in html
+    js = env.client.get("/static/app.js").text
+    assert "/feedback" in js and "/api/runs" in js and "sessionStorage" in js and "localStorage" not in js
+    css = env.client.get("/static/styles.css").text
+    assert "text-shadow" not in css and "drop-shadow" not in css
