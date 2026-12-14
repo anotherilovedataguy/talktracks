@@ -158,7 +158,7 @@ function drawBackdrop(t){
   /* sweep */
   if(!RM&&ctx.createConicGradient){
     var g=ctx.createConicGradient(s*.5,cx,cy);
-    g.addColorStop(0,rgba(C.sig,0));g.addColorStop(.0001,rgba(C.sig,.16));g.addColorStop(.12,rgba(C.sig,0));g.addColorStop(1,rgba(C.sig,0));
+    g.addColorStop(0,rgba(C.sig,0));g.addColorStop(.0001,rgba(C.sig,.07));g.addColorStop(.12,rgba(C.sig,0));g.addColorStop(1,rgba(C.sig,0));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.02,0,TAU);ctx.fill();
   }
   /* range rings */
@@ -180,7 +180,7 @@ function drawBackdrop(t){
   ctx.beginPath();ctx.moveTo(cx-R*1.08,cy);ctx.lineTo(cx+R*1.08,cy);ctx.moveTo(cx,cy-R*1.08);ctx.lineTo(cx,cy+R*1.08);ctx.stroke();
   /* core */
   var p=RM?.5:(Math.sin(t*.002)+1)/2;
-  var cg=ctx.createRadialGradient(cx,cy,0,cx,cy,R*.1);cg.addColorStop(0,rgba(C.sig,.35+.25*p));cg.addColorStop(1,rgba(C.sig,0));
+  var cg=ctx.createRadialGradient(cx,cy,0,cx,cy,R*.1);cg.addColorStop(0,rgba(C.sig,.12+.08*p));cg.addColorStop(1,rgba(C.sig,0));
   ctx.fillStyle=cg;ctx.beginPath();ctx.arc(cx,cy,R*.1,0,TAU);ctx.fill();
   ctx.beginPath();ctx.arc(cx,cy,R*.045,0,TAU);ctx.strokeStyle=rgba(C.sig,.8);ctx.lineWidth=1.5;ctx.stroke();
   arcs(R*.07,3,.4,1.5,-s*.9,C.sig,.8);
@@ -207,7 +207,7 @@ function draw(t){
   S.nodes.forEach(function(n){
     var col=nodeColor(n),r=nodeR(n),age=t-n.born,s=age<800?1-Math.pow(1-Math.max(age,0)/800,3):1;r*=.3+.7*s;
     var isSel=sel===n.id,isHov=hov===n.id,pulse=RM?0:(Math.sin(t*.004+n.x)+1)/2;
-    var glow=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,r*4);glow.addColorStop(0,rgba(col,n.kind==='insight'?.45:.32));glow.addColorStop(1,rgba(col,0));
+    var glow=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,r*4);glow.addColorStop(0,rgba(col,n.kind==='insight'?.12:.08));glow.addColorStop(1,rgba(col,0));
     ctx.fillStyle=glow;ctx.beginPath();ctx.arc(n.x,n.y,r*4,0,TAU);ctx.fill();
     ctx.lineWidth=1.6;ctx.strokeStyle=col;ctx.fillStyle=C.bg;
     if(n.kind==='tsm'){
