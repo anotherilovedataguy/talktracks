@@ -65,7 +65,7 @@ Add more metrics by adding a rule in `insights.build_insights`, a claim sentence
 
 ```bash
 pip install -e ".[gemini]"
-export WRITER=gemini GCP_PROJECT=my-project GCP_LOCATION=us-central1 GEMINI_MODEL=gemini-3.8-flash
+export WRITER=gemini GCP_PROJECT=my-project GCP_LOCATION=global GEMINI_MODEL=gemini-3.8-flash
 gcloud auth application-default login
 ```
 
