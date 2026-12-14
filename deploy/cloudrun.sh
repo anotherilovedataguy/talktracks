@@ -5,7 +5,7 @@
 set -euo pipefail
 : "${PROJECT:?set PROJECT}"; REGION="${REGION:-us-central1}"; REPO="${REPO:-talktrack}"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/talktrack:$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
-ENV_VARS="DATA_SOURCE=${DATA_SOURCE:-bigquery},WRITER=${WRITER:-template},GCP_PROJECT=$PROJECT,GCP_LOCATION=$REGION,GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash},BQ_TABLE=${BQ_TABLE:-},BQ_NOTES_TABLE=${BQ_NOTES_TABLE:-}"
+ENV_VARS="DATA_SOURCE=${DATA_SOURCE:-bigquery},WRITER=${WRITER:-template},GCP_PROJECT=$PROJECT,GCP_LOCATION=$REGION,GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash},BQ_TABLE=${BQ_TABLE:-},BQ_NOTES_TABLE=${BQ_NOTES_TABLE:-}"
 
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
   cloudscheduler.googleapis.com aiplatform.googleapis.com bigquery.googleapis.com --project "$PROJECT"

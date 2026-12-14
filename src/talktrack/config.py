@@ -15,7 +15,7 @@ class Settings:
     bq_table: str = field(default_factory=lambda: _env("BQ_TABLE", ""))
     bq_notes_table: str = field(default_factory=lambda: _env("BQ_NOTES_TABLE", ""))
     writer: str = field(default_factory=lambda: _env("WRITER", "template"))  # template | gemini
-    gemini_model: str = field(default_factory=lambda: _env("GEMINI_MODEL", "gemini-2.5-flash"))
+    gemini_model: str = field(default_factory=lambda: _env("GEMINI_MODEL", "gemini-3.8-flash"))
     gcp_project: str = field(default_factory=lambda: _env("GCP_PROJECT", ""))
     gcp_location: str = field(default_factory=lambda: _env("GCP_LOCATION", "us-central1"))
     expected_week: str = field(default_factory=lambda: _env("EXPECTED_WEEK", ""))  # blank = latest week in data
